@@ -1,4 +1,4 @@
-# Stillworld — Claude FM-inspired wallpaper for macOS
+# stillworld — Claude FM-inspired wallpaper for macOS
 
 An ever-changing ASCII landscape for your Mac. Mountains, water, weather and fictional cosmic environments are drawn with native Menlo glyphs, not a video or a collection of wallpaper images. Inspired by [Claude FM](https://www.youtube.com/watch?v=tRsQsTMvPNg), independently implemented in Swift. Not affiliated with Anthropic or Spotify.
 
