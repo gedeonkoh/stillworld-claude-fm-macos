@@ -3,7 +3,7 @@
 An ever-changing ASCII landscape for your Mac. Mountains, water, weather and fictional cosmic environments are drawn with native Menlo glyphs, not a video or a collection of wallpaper images. Inspired by [Claude FM](https://www.youtube.com/watch?v=tRsQsTMvPNg), independently implemented in Swift. Not affiliated with Anthropic or Spotify.
 
 <img width="1470" height="956" alt="Screenshot 2026-12-17 at 4 12 58 PM" src="https://github.com/user-attachments/assets/734f7d0d-f9b1-45f4-87c2-b80e397238bd" />
-![Uploading Screenshot 2026-12-17 at 4.17.24 PM.png…]()
+<img width="1470" height="956" alt="Screenshot 2026-12-17 at 4 18 05 PM" src="https://github.com/user-attachments/assets/a3e3fbbd-b812-4faa-bc35-390a81ea7d28" />
 <img width="1193" height="657" alt="image" src="https://github.com/user-attachments/assets/f7fb3418-e5f9-4e5c-9d8d-2a33394c6120" />
 
 
