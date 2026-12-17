@@ -2,7 +2,7 @@
 
 An ever-changing ASCII landscape for your Mac. Mountains, water, weather and fictional cosmic environments are drawn with native Menlo glyphs, not a video or a collection of wallpaper images. Inspired by [Claude FM](https://www.youtube.com/watch?v=tRsQsTMvPNg), independently implemented in Swift. Not affiliated with Anthropic or Spotify.
 
-![Procedural graphite landscape, rendered from an earlier engine build](docs/landscape.png)
+![Uploading Screenshot 2026-12-17 at 4.12.58 PM.png…]()
 
 **Current version: v1.8.3 — Lite.** This edition contains the complete animated wallpaper and Spotify integration, without the focus timer. The [full edition](https://github.com/gedeonkoh/stillworld-claude-fm-macos/tree/main) is still available.
 
