@@ -50,30 +50,5 @@ print("PASS: two saved backdrop modes, default fallback, 1,001 fade samples and 
 for width in [180.0, 1024, 1150, 1440, 1725, 3840] {
     precondition(overlayPointSize(width:width) == max(10,min(15,width/115)))
 }
-print("Shared overlay typography: 6 display widths passed")
+print("Music overlay typography: 6 display widths passed")
 
-for music in MusicBackdrop.allCases {
-    precondition(MusicBackdrop.savedFocus(nil,previousMusic:music)==music)
-    for focus in MusicBackdrop.allCases {
-        precondition(MusicBackdrop.savedFocus(focus.rawValue,previousMusic:music)==focus)
-    }
-    precondition(MusicBackdrop.savedFocus(99,previousMusic:music) == .floating)
-}
-print("PASS: independent timer background choices, migration and invalid-value fallback")
-
-let feather=FocusFeather(x:100,y:50,halfWidth:25,halfHeight:16,fontSize:12,lightInk:true)
-precondition(abs(feather.strength(x:100,y:50)-0.82)<1e-10)
-precondition(feather.strength(x:167,y:50)==0 && feather.strength(x:100,y:100)==0)
-precondition(feather.attenuation(x:100,y:50,luminance:0.05,sky:0.34,solid:true)==0)
-precondition(feather.attenuation(x:100,y:50,luminance:0.94,sky:0.34,solid:false)>0.8)
-var last=0.82
-for i in 0...1000 {
-    let x=125+42*Double(i)/1000
-    let a=feather.strength(x:x,y:50)
-    precondition(a>=0 && a<=last+1e-12 && abs(a-last)<0.002)
-    last=a
-}
-let paper=FocusFeather(x:100,y:50,halfWidth:25,halfHeight:16,fontSize:12,lightInk:false)
-precondition(paper.attenuation(x:100,y:50,luminance:0.99,sky:0.9,solid:true)==0)
-precondition(paper.attenuation(x:100,y:50,luminance:0.1,sky:0.9,solid:false)>0.8)
-print("PASS: per-glyph focus feather, 1,001 monotonic fade samples, preserved solid silhouettes and both ink polarities")

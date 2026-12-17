@@ -14,6 +14,3 @@ cp scene-test.swift.txt "$build/main.swift"
 swiftc -O World.swift Scenes.swift "$build/main.swift" -o "$build/scene-test"
 "$build/scene-test" "$@"
 
-cp focus-test.swift.txt "$build/main.swift"
-swiftc -O Focus.swift "$build/main.swift" -o "$build/focus-test"
-"$build/focus-test"

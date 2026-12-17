@@ -12,7 +12,7 @@ trap 'rm -rf "$build"' EXIT
 bundle="$build/Stillworld.app"
 mkdir -p "$bundle/Contents/MacOS"
 echo 'Building Stillworld using the macOS SDK…'
-xcrun swiftc -O -swift-version 5 -framework AppKit -framework CoreText -framework CoreGraphics -framework Security -framework Network World.swift Scenes.swift Music.swift Focus.swift Spotify.swift App.swift -o "$bundle/Contents/MacOS/Stillworld"
+xcrun swiftc -O -swift-version 5 -framework AppKit -framework CoreText -framework CoreGraphics -framework Security -framework Network World.swift Scenes.swift Music.swift Spotify.swift App.swift -o "$bundle/Contents/MacOS/Stillworld"
 cat > "$bundle/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

@@ -16,9 +16,6 @@ final class State {
     var sceneTime: Double = 0
     var sceneMode: SceneMode = .auto
     var scenePlan: ScenePlan { ScenePlan.at(sceneTime,mode:sceneMode,seed:world.seed) }
-    var focus: FocusCountdown?
-    var focusEnabled = true
-    var focusBackdrop: MusicBackdrop = .floating
     var music = MusicOverlay()
     var musicEnabled = true
     var musicBackdrop: MusicBackdrop = .floating
@@ -32,11 +29,8 @@ final class State {
         defaults.set(String(seed),forKey:"seed")
         theme = max(0,min(2,defaults.integer(forKey:"theme")))
         sceneMode = defaults.string(forKey:"sceneMode").flatMap(SceneMode.init(rawValue:)) ?? .auto
-        focusEnabled = defaults.object(forKey:"focusEnabled") as? Bool ?? true
         musicEnabled = defaults.object(forKey:"musicEnabled") as? Bool ?? true
         musicBackdrop = MusicBackdrop.saved(defaults.integer(forKey:"musicBackdrop"))
-        focusBackdrop = MusicBackdrop.savedFocus(defaults.object(forKey:"focusBackdrop") as? Int, previousMusic: musicBackdrop)
-        defaults.set(focusBackdrop.rawValue,forKey:"focusBackdrop")
         if let data = defaults.data(forKey:"weatherLocation"), let saved = try? JSONDecoder().decode(WeatherLocation.self,from:data) {
             location = WeatherLocation(latitude:saved.latitude,longitude:saved.longitude)
         }
@@ -104,45 +98,30 @@ final class WallpaperView: NSView {
         }
         ctx.setFillColor(color(0)); ctx.fill(bounds)
         ctx.setAllowsAntialiasing(true); ctx.setShouldAntialias(true); ctx.textMatrix = .identity
-        let focusLayout = prepareFocus(lightSky:palette[0]>0.65)
-        let fade = focusLayout?.fade
-        let steps = 24, stride = 25
-        var gs = [[CGGlyph]](repeating:[],count:10*stride), ps = [[CGPoint]](repeating:[],count:10*stride), rects = [[CGRect]](repeating:[],count:10*stride)
+        var gs = [[CGGlyph]](repeating:[],count:10), ps = [[CGPoint]](repeating:[],count:10), rects = [[CGRect]](repeating:[],count:10)
         let baseline = (ch-CTFontGetAscent(f)-CTFontGetDescent(f))/2+CTFontGetDescent(f)
         for y in 0..<frame.rows {
             let py = bounds.height-CGFloat(y+1)*ch
             for x in 0..<frame.cols {
                 let cell = frame.cells[y*frame.cols+x]; if cell.glyph == 32 { continue }
                 let px = (CGFloat(x)-CGFloat(frame.offset))*cw, s = Int(cell.shade)
-                let attenuation = fade?.attenuation(x:Double(px+cw/2),y:Double(py+ch/2),luminance:Double(palette[s]),sky:Double(palette[0]),solid:cell.glyph == 127) ?? 0
-                let bucket = s*stride+Int(((1-attenuation)*Double(steps)).rounded())
-                if cell.glyph == 127 { rects[bucket].append(CGRect(x:px,y:py,width:cw+0.15,height:ch+0.15)) }
-                else { gs[bucket].append(mapping[Int(cell.glyph)]); ps[bucket].append(CGPoint(x:px,y:py+baseline)) }
+                if cell.glyph == 127 { rects[s].append(CGRect(x:px,y:py,width:cw+0.15,height:ch+0.15)) }
+                else { gs[s].append(mapping[Int(cell.glyph)]); ps[s].append(CGPoint(x:px,y:py+baseline)) }
             }
         }
         for s in 1..<10 {
             ctx.setFillColor(color(s))
-            for level in 1...steps {
-                let bucket = s*stride+level
-                if rects[bucket].isEmpty && gs[bucket].isEmpty { continue }
-                ctx.setAlpha(CGFloat(level)/CGFloat(steps))
-                if !rects[bucket].isEmpty { ctx.fill(rects[bucket]) }
-                if !gs[bucket].isEmpty {
-                    gs[bucket].withUnsafeBufferPointer { gp in ps[bucket].withUnsafeBufferPointer { pp in
-                        CTFontDrawGlyphs(f,gp.baseAddress!,pp.baseAddress!,gp.count,ctx)
-                    } }
-                }
+            if !rects[s].isEmpty { ctx.fill(rects[s]) }
+            if !gs[s].isEmpty {
+                gs[s].withUnsafeBufferPointer { gp in ps[s].withUnsafeBufferPointer { pp in
+                    CTFontDrawGlyphs(f,gp.baseAddress!,pp.baseAddress!,gp.count,ctx)
+                } }
             }
         }
         ctx.setAlpha(1)
         drawMusic(ctx:ctx,sky:color(0),lightSky:palette[0]>0.65)
-        focusLayout?.draw(ctx)
     }
-    private struct FocusLayout {
-        let fade: FocusFeather?
-        let draw: (CGContext)->Void
-    }
-    // Both overlays share the same native font and backdrop renderer, with independent preferences.
+    // Native typography and backdrop renderer for the music overlay.
     private func overlayFont() -> CTFont {
         CTFontCreateWithName("Menlo" as CFString,CGFloat(overlayPointSize(width:Double(bounds.width))),nil)
     }
@@ -166,40 +145,6 @@ final class WallpaperView: NSView {
             ctx.setFillColor(CGColor(red:0.13,green:0.13,blue:0.13,alpha:0.96))
             ctx.fill(panel)
         }
-    }
-    private func prepareFocus(lightSky: Bool) -> FocusLayout? {
-        guard state.focusEnabled, let focus=state.focus, bounds.width>180, bounds.height>160 else { return nil }
-        let now=Date(); guard focus.remaining(at:now)>0 else { return nil }
-        let f=overlayFont(), ink=overlayInk(lightSky:lightSky,style:state.focusBackdrop)
-        let attrs:[NSAttributedString.Key:Any] = [NSAttributedString.Key(kCTFontAttributeName as String):f,NSAttributedString.Key(kCTForegroundColorAttributeName as String):ink]
-        func makeLine(_ text:String)->CTLine {
-            CTLineCreateWithAttributedString(NSAttributedString(string:text,attributes:attrs))
-        }
-        func measure(_ line:CTLine)->CGFloat { CGFloat(CTLineGetTypographicBounds(line,nil,nil,nil)) }
-        let maxWidth=min(bounds.width-48,max(120,bounds.width*0.34))
-        let fullLabel=makeLine(focus.name)
-        let label=measure(fullLabel)>maxWidth ? (CTLineCreateTruncatedLine(fullLabel,Double(maxWidth),.end,makeLine("…")) ?? fullLabel) : fullLabel
-        let time=makeLine(focus.display(at:now))
-        let labelWidth=measure(label), timeWidth=measure(time)
-        let width=min(maxWidth,max(labelWidth,timeWidth))
-        let descent=CTFontGetDescent(f), height=ceil(CTFontGetAscent(f)+descent+2), gap:CGFloat=3
-        let dockInset:CGFloat
-        if let screen=window?.screen { dockInset=max(0,screen.visibleFrame.minY-screen.frame.minY) } else { dockInset=0 }
-        let bottom=max(dockInset+18,bounds.height*0.10)
-        let content=CGRect(x:bounds.midX-width/2,y:bottom,width:width,height:height*2+gap)
-        let style=state.focusBackdrop, center=bounds.midX
-        let size=Double(CTFontGetSize(f))
-        let fade: FocusFeather? = style == .floating ? FocusFeather(x:Double(content.midX),y:Double(content.midY),halfWidth:Double(content.width)/2+size*0.15,halfHeight:Double(content.height)/2,fontSize:size,lightInk:!lightSky) : nil
-        return FocusLayout(fade:fade,draw:{ ctx in
-            ctx.saveGState(); defer { ctx.restoreGState() }
-            if style == .graphite {
-                self.drawOverlayBackdrop(ctx:ctx,panel:content.insetBy(dx:-9,dy:-5),sky:CGColor(gray:0,alpha:1),opacity:1,style:style)
-            }
-            ctx.setAlpha(1); ctx.textMatrix = .identity
-            ctx.clip(to:content)
-            ctx.textPosition=CGPoint(x:center-labelWidth/2,y:bottom+height+gap+descent+1); CTLineDraw(label,ctx)
-            ctx.textPosition=CGPoint(x:center-timeWidth/2,y:bottom+descent+1); CTLineDraw(time,ctx)
-        })
     }
     private func drawMusic(ctx:CGContext,sky:CGColor,lightSky:Bool) {
         let music = state.music
@@ -311,9 +256,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         guard !sleeping else { return }
         state.advance(dt)
         state.music.tick(dt)
-        let hadFocus = state.focus != nil
-        if let focus=state.focus, focus.remaining()==0 { state.focus=nil; rebuildMenu() }
-        guard !state.paused || state.music.amount>0 || musicWasVisible || hadFocus else { return }
+        guard !state.paused || state.music.amount>0 || musicWasVisible else { return }
         musicWasVisible = state.music.amount>0
         for w in windows { w.contentView?.needsDisplay=true }
     }
@@ -341,19 +284,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         let m=NSMenuItem(title:title,action:action,keyEquivalent:""); m.target=self; m.tag=tag; m.state=checked ? .on : .off; menu.addItem(m)
     }
     func rebuildMenu() {
-        let m=NSMenu(); add("stillworld.v1.8.3",nil,m)
-        let focusMenu=NSMenu()
-        add("Enable focus timer",#selector(toggleFocus),focusMenu,checked:state.focusEnabled)
-        if state.focusEnabled {
-            add(state.focus == nil ? "Start timer…" : "Replace timer…",#selector(startFocus),focusMenu)
-            if state.focus != nil { add("Stop timer",#selector(stopFocus),focusMenu) }
-        }
-        let focusBackground = NSMenu()
-        for style in MusicBackdrop.allCases {
-            add(style.label,#selector(setFocusBackdrop(_:)),focusBackground,tag:style.rawValue,checked:state.focusBackdrop==style)
-        }
-        let fbi = NSMenuItem(title:"Timer background",action:nil,keyEquivalent:""); fbi.submenu=focusBackground; focusMenu.addItem(fbi)
-        let fi=NSMenuItem(title:"Focus timer",action:nil,keyEquivalent:""); fi.submenu=focusMenu; m.addItem(fi)
+        let m=NSMenu(); add("stillworld.v1.8.3 lite",nil,m)
         m.addItem(.separator()); add(state.weatherStatus,nil,m); m.addItem(.separator())
         add(state.paused ? "Resume animation" : "Pause animation",#selector(togglePause),m)
         add("Refresh local weather",#selector(refresh),m)
@@ -388,39 +319,6 @@ final class Controller: NSObject, NSApplicationDelegate {
         m.addItem(.separator()); add("Quit Stillworld",#selector(quit),m); item.menu=m
     }
     func redraw() { for w in windows { w.contentView?.needsDisplay=true }; rebuildMenu() }
-    @objc func toggleFocus() {
-        state.focusEnabled.toggle(); state.defaults.set(state.focusEnabled,forKey:"focusEnabled")
-        if !state.focusEnabled { state.focus=nil }; redraw()
-    }
-    @objc func setFocusBackdrop(_ sender:NSMenuItem) {
-        state.focusBackdrop = MusicBackdrop.saved(sender.tag)
-        state.defaults.set(state.focusBackdrop.rawValue,forKey:"focusBackdrop")
-        redraw()
-    }
-    @objc func stopFocus() { state.focus=nil; redraw() }
-    @objc func startFocus() {
-        DispatchQueue.main.async { [weak self] in
-            guard let self=self, self.state.focusEnabled else { return }
-            let alert=NSAlert(); alert.messageText="Focus timer"
-            alert.informativeText="Choose a duration and an optional name. The countdown appears above your Dock."
-            let view=NSView(frame:NSRect(x:0,y:0,width:290,height:96))
-            let h=NSTextField(frame:NSRect(x:0,y:54,width:75,height:25)); h.stringValue="0"
-            let m=NSTextField(frame:NSRect(x:90,y:54,width:75,height:25)); m.stringValue="25"
-            let hl=NSTextField(labelWithString:"Hours"), ml=NSTextField(labelWithString:"Minutes")
-            hl.frame=NSRect(x:0,y:79,width:75,height:14); ml.frame=NSRect(x:90,y:79,width:75,height:14)
-            let name=NSTextField(frame:NSRect(x:0,y:10,width:290,height:25)); name.placeholderString="Timer name (optional)"
-            for subview in [h,m,hl,ml,name] { view.addSubview(subview) }
-            h.nextKeyView=m; m.nextKeyView=name; name.nextKeyView=h
-            alert.accessoryView=view; alert.addButton(withTitle:"Start"); alert.addButton(withTitle:"Cancel")
-            NSApp.activate(ignoringOtherApps:true); alert.window.initialFirstResponder=h
-            if alert.runModal() == .alertFirstButtonReturn {
-                if let hours=Int(h.stringValue.trimmingCharacters(in:.whitespacesAndNewlines)), let minutes=Int(m.stringValue.trimmingCharacters(in:.whitespacesAndNewlines)), let focus=FocusCountdown(name:name.stringValue,hours:hours,minutes:minutes) {
-                    self.state.focus=focus; self.redraw(); return
-                }
-                let error=NSAlert(); error.messageText="Invalid duration"; error.informativeText="Enter 0–99 hours and 0–59 minutes, with at least one minute total."; error.runModal()
-            }
-        }
-    }
     @objc func togglePause() { state.paused.toggle(); redraw() }
     @objc func refresh() { fetchWeather() }
     private func changeLocation(_ location: WeatherLocation?) {
