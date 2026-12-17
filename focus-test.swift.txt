@@ -1,0 +1,18 @@
+import Foundation
+let start=Date(timeIntervalSince1970:1000)
+let timer=FocusCountdown(name:"  ",hours:0,minutes:6,now:start)!
+precondition(timer.name=="TIMER")
+precondition(timer.display(at:start)=="06:00")
+precondition(timer.display(at:start.addingTimeInterval(34.2))=="05:26")
+precondition(timer.display(at:start.addingTimeInterval(35))=="05:25")
+precondition(timer.remaining(at:start.addingTimeInterval(359.99))==1)
+precondition(timer.remaining(at:start.addingTimeInterval(360))==0)
+precondition(timer.remaining(at:start.addingTimeInterval(500))==0)
+let long=FocusCountdown(name:"Study",hours:2,minutes:15,now:start)!
+precondition(long.name=="Study" && long.display(at:start)=="02:15:00")
+precondition(long.display(at:start.addingTimeInterval(4501))=="59:59")
+for hours in [-1,100] { precondition(FocusCountdown(name:"",hours:hours,minutes:1,now:start)==nil) }
+for minutes in [-1,60] { precondition(FocusCountdown(name:"",hours:1,minutes:minutes,now:start)==nil) }
+precondition(FocusCountdown(name:"",hours:0,minutes:0,now:start)==nil)
+precondition(FocusCountdown(name:String(repeating:"a",count:100),hours:0,minutes:1,now:start)!.name.count==64)
+print("PASS: focus defaults, named countdown, hour formatting, expiration, invalid input and name limit")

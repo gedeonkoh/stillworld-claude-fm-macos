@@ -1,16 +1,18 @@
 # Stillworld — Claude FM-inspired wallpaper for macOS
 
-An ever-changing ASCII landscape for your Mac. Mountains, water and weather are drawn with native Menlo glyphs, not a video or a collection of wallpaper images. Inspired by [Claude FM](https://www.youtube.com/watch?v=tRsQsTMvPNg), independently implemented in Swift. Not affiliated with Anthropic or Spotify.
+An ever-changing ASCII landscape for your Mac. Mountains, water, weather and fictional cosmic environments are drawn with native Menlo glyphs, not a video or a collection of wallpaper images. Inspired by [Claude FM](https://www.youtube.com/watch?v=tRsQsTMvPNg), independently implemented in Swift. Not affiliated with Anthropic or Spotify.
 
-<img width="1470" height="956" alt="Screenshot 2026-12-17 at 2 14 57 PM" src="https://github.com/user-attachments/assets/911045d7-eb1b-4cc7-a295-971d8053300d" />
+![Procedural graphite landscape, rendered from an earlier engine build](docs/landscape.png)
+
+**Current version: v1.8.3 — Soft Focus.**
 
 ## Install
 
-Requires macOS and Apple's Command Line Tools. No administrator access, Python, API key or subscription is needed for the wallpaper itself. Spotify and online weather are optional.
+Requires macOS and Apple's Command Line Tools. The wallpaper itself does not require Python, an API key or a subscription. Installing Apple's Command Line Tools may require administrator authorization. Spotify and online weather are optional.
 
 1. Download the repository using **Code → Download ZIP** on GitHub and extract it.
 2. Open Terminal. If you do not already have the Apple Command Line Tools, run `xcode-select --install` and finish the installer.
-3. Type `bash ` (including the space), drag `install.command` from the extracted folder into Terminal, and press Return. MacOS might ask for an adminstrator password.
+3. Type `bash ` (including the space), drag `install.command` from the extracted folder into Terminal, and press Return.
 
 Alternatively, from the extracted repository folder:
 
@@ -26,14 +28,36 @@ This is a source build, not a notarized download. If the compiler fails, check `
 
 | Menu | What it does |
 | --- | --- |
+| Scene | Automatic journey or lock an individual environment |
 | Appearance | Graphite (milk and ink), Paper or Midnight |
 | Weather preview | Live, clear skies, monsoon or mist |
 | Fictional terrain events | Auto, none, volcano or tornado |
 | Frame rate | 8, 15 or 24 FPS |
 | Spotify now playing | Connect, preview or hide the music display |
+| Focus timer | Named countdown with independent background settings |
 | Pause animation | Freeze the landscape |
 
 The landscape is generated from seeded noise in world space with no designed loop or pre-authored map. Clouds and rain can reach the top of the display. A desktop-level window sits behind Finder icons, including the menu-bar region, on each display. Menu-bar transparency depends on macOS. Rendering pauses during sleep. Volcanic and tornado effects are fictional, not warnings or forecasts.
+
+### Scene journey
+
+Choose **≋ → Scene** to stay in one of seven environments or begin an automatic journey:
+
+- **Earth / live landscape:** procedural mountains, lakes, clouds and optional live weather.
+- **Event horizon:** an anchored black hole with flowing accretion filaments and foreground mountains.
+- **Deep-space nebula:** a centered spiral structure with shifting gas textures.
+- **Lunar frontier:** an anchored moon above rolling terrain.
+- **Midnight fjord:** open water with animated ripples and a night sky.
+- **Aurora over the mountains:** layered ridges with shaded faces and flowing atmospheric curtains.
+- **Ringed planet / deep-space voyage:** continuous exploration of procedurally generated planets, moons, asteroids, dust lanes and occasional comets.
+
+The automatic journey changes scenes every three minutes using an eight-second character dissolve. Shooting stars appear in the four space environments. The astronomical effects are artistic approximations, not real local sky conditions or a general-relativistic simulation. Weather and fictional terrain events affect Earth only.
+
+### Focus timer
+
+Open **≋ → Focus timer → Start timer…** and enter hours (0–99), minutes (0–59) and an optional name. A blank name becomes `TIMER`. The countdown appears centered above the Dock in compact native Menlo typography, with `MM:SS` or `HH:MM:SS` formatting. It continues during sleep or paused wallpaper animation and disappears when finished.
+
+Use **Focus timer → Timer background** to select floating text or dark graphite independently of the Spotify widget. In v1.8.3, floating mode fades individual landscape glyphs smoothly instead of painting a gray panel; dark terrain silhouettes are preserved. Choose **Stop timer** or turn off **Enable focus timer** to cancel a countdown. Background and enabled preferences are saved locally, but active timers are not restored after an app restart.
 
 ### Optional: live weather
 
@@ -69,6 +93,7 @@ If authorization fails, check the redirect URI and Client ID, confirm Personal A
 - No embedded account credentials, personal location, telemetry, analytics or external app backend.
 - Weather is opt-in; approximate coordinates and ordinary connection metadata are sent directly to Open-Meteo. Coordinates and the last response are stored in local preferences. Disable live weather to clear both.
 - Spotify uses Authorization Code with PKCE and the `user-read-currently-playing` scope. The Client ID is stored in local preferences; refresh tokens are stored in macOS Keychain, while access tokens and current song metadata remain in memory. Disconnect Spotify removes the stored refresh token; you can also revoke access from your Spotify account settings. Spotify receives the usual authorization and playback API requests.
+- Focus timer names, durations and preferences stay on the Mac; no timer data is sent to an external service.
 - No location or Spotify configuration is needed for installation or tests. Never commit your local preferences, Keychain contents, screenshots containing personal information or credential files.
 
 ## Build and test
@@ -78,11 +103,11 @@ bash test.command
 bash install.command --build-only
 ```
 
-The first command runs platform-independent Swift tests (terrain, weather settings, metadata, OAuth callback parsing, music animation and background styles). The second compiles and signs against the macOS SDK without installing or launching the app. The GitHub Actions workflow runs both on macOS.
+The first command runs platform-independent Swift tests (terrain, seven scenes and transitions, weather settings, metadata, OAuth callback parsing, music animation, focus countdown and per-glyph background fading). The second compiles and signs against the macOS SDK without installing or launching the app. The GitHub Actions workflow runs both on macOS.
 
-Source layout: `World.swift` contains the procedural world and weather model; `Music.swift` contains playback metadata and overlay math; `Spotify.swift` handles OAuth and polling; `App.swift` implements the AppKit renderer and menu. The `.swift.txt` files are standalone test entry points.
+Source layout: `World.swift` contains the procedural world and weather model; `Scenes.swift` generates the cosmic and atmospheric environments; `Focus.swift` implements countdown logic; `Music.swift` contains playback metadata and overlay math; `Spotify.swift` handles OAuth and polling; `App.swift` implements the AppKit renderer and menu. The `.swift.txt` files are standalone test entry points.
 
-Current release validation: the Swift engine tests passed on Linux and the macOS application source passed syntax parsing. A native build, desktop/Spaces behavior, and live Spotify authorization are not covered by those checks. CI is intended to verify the native build once the repository is published.
+Current release validation (v1.8.3): the Swift regression suite passed on Linux, including 720 terrain frames, 609 scene frames and 1,001 monotonic fade samples. Shell syntax and Swift source parsing also passed. The macOS Actions workflow checks the native build; desktop/Spaces behavior and live Spotify authorization require testing on a Mac.
 
 ## Update or remove
 

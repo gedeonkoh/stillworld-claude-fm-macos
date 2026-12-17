@@ -79,11 +79,38 @@ enum MusicBackdrop: Int, CaseIterable {
         }
     }
     static func saved(_ raw: Int) -> MusicBackdrop { MusicBackdrop(rawValue: raw) ?? .floating }
+    // Preserve the previous shared style on first upgrade, then save independently.
+    static func savedFocus(_ raw: Int?, previousMusic: MusicBackdrop) -> MusicBackdrop {
+        raw.map { saved($0) } ?? previousMusic
+    }
     var dimLayers: Int { 12 }
     // Repeated translucent sky-colored fills reduce only existing scene contrast.
     // Their overlapping alpha is exactly the requested center attenuation.
     func dimLayerAlpha(visibility: Double) -> Double {
         let target = 0.86 * max(0,min(1,visibility))
         return 1 - pow(1-target,1/Double(dimLayers))
+    }
+}
+
+// Shared size for both the Spotify overlay and focus timer, in native points.
+func overlayPointSize(width: Double) -> Double { max(10,min(15,width/115)) }
+
+// Smooth, local contrast reduction. No sky-colored rectangle is painted.
+struct FocusFeather {
+    let x: Double, y: Double, halfWidth: Double, halfHeight: Double
+    let fontSize: Double, lightInk: Bool
+    func strength(x px: Double, y py: Double) -> Double {
+        let dx = max(0,abs(px-x)-halfWidth)/(fontSize*3.5)
+        let dy = max(0,abs(py-y)-halfHeight)/(fontSize*2.8)
+        let d = dx*dx+dy*dy
+        guard d < 1 else { return 0 }
+        let t = 1-sqrt(d)
+        return 0.82*t*t*t*(t*(t*6-15)+10)
+    }
+    func attenuation(x: Double,y: Double,luminance: Double,sky: Double,solid: Bool) -> Double {
+        let a = strength(x:x,y:y)
+        let competing = lightInk ? luminance > sky : luminance < sky
+        if solid && !competing { return 0 }
+        return competing ? a : a*0.12
     }
 }

@@ -1,0 +1,120 @@
+import Foundation
+let world=World(seed:88492)
+let args=CommandLine.arguments
+if args.count>2 && args[1]=="preview" {
+    for s in Scene.allCases {
+        let f=world.sceneFrame(cols:240,rows:84,time:125,weather:.clear,eventMode:.none,plan:ScenePlan(from:s,to:s,blend:0))
+        try JSONEncoder().encode(f).write(to:URL(fileURLWithPath:args[2]+"/"+s.rawValue+".json"))
+    }
+} else {
+    var count=0, frames=0
+    let start=Date()
+    for s in Scene.allCases {
+        let p=ScenePlan(from:s,to:s,blend:0)
+        let a=world.sceneFrame(cols:240,rows:84,time:125,weather:.clear,eventMode:.none,plan:p)
+        let b=world.sceneFrame(cols:240,rows:84,time:125,weather:.clear,eventMode:.none,plan:p)
+        precondition(a.cells==b.cells && a.offset==b.offset)
+        let later=world.sceneFrame(cols:240,rows:84,time:135,weather:.clear,eventMode:.none,plan:p)
+        precondition(later.cells != a.cells)
+        precondition(a.cells.contains {$0.glyph != 32})
+        for i in 0..<72 {
+            let size=[(240,84),(160,100),(360,84),(1,1),(600,300)][i%5]
+            let t=i<36 ? Double(i)/15+125 : Double(i)*1e8
+            let f=world.sceneFrame(cols:size.0,rows:size.1,time:t,weather:.monsoon,eventMode:.auto,plan:p)
+            precondition(f.cells.count == size.0*size.1 && f.offset>=0 && f.offset<1)
+            precondition(f.cells.allSatisfy {$0.glyph>=32 && $0.glyph<=127 && $0.shade<=9})
+            frames+=1;count+=f.cells.count
+        }
+        print("PASS: \(s.label) — deterministic, animated, varied dimensions and distant world positions")
+    }
+    let aspect=240.0/84*0.62
+    for scene in [Scene.blackHole,.moon,.nebula] {
+        let first=celestialBodies(scene:scene,time:0,aspect:aspect,seed:world.seed)[0]
+        for i in 0..<1600 {
+            let next=celestialBodies(scene:scene,time:Double(i)*100000,aspect:aspect,seed:world.seed)[0]
+            precondition(next.x==first.x && next.y==first.y && next.radius==first.radius && next.salt==first.salt)
+        }
+        print("PASS: \(scene.label) — anchored geometry over 1600 time samples")
+    }
+    var visited=Set<Int64>(), types=Set<Int>()
+    for i in 0..<1600 {
+        let t=125+Double(i)*4, a=celestialBodies(scene:.rings,time:t,aspect:aspect,seed:world.seed)
+        let b=celestialBodies(scene:.rings,time:t+0.05,aspect:aspect,seed:world.seed)
+        precondition(!a.isEmpty && a.count<12)
+        for body in a {
+            visited.insert(body.id); types.insert(body.kind)
+            if let next=b.first(where:{$0.id==body.id}) {
+                precondition(next.x<body.x && body.x-next.x<0.002 && next.y==body.y && next.radius==body.radius)
+            }
+        }
+    }
+    precondition(visited.count>8 && types.count==5)
+    print("PASS: voyage — \(visited.count) unique sectors, one-way travel and all planet types")
+    for t in [0.0,125,1000] {
+        let sea=world.cosmicFrame(scene:.ocean,cols:240,rows:84,time:t,weather:.clear)
+        precondition(!sea.cells.contains {$0.glyph==127})
+        let aurora=world.cosmicFrame(scene:.aurora,cols:240,rows:84,time:t,weather:.clear)
+        for shade in [UInt8(1),2,3] { precondition(aurora.cells.contains {$0.glyph==127 && $0.shade==shade}) }
+        let voyage=world.cosmicFrame(scene:.rings,cols:240,rows:84,time:t,weather:.clear)
+        precondition(!voyage.cells.contains {$0.glyph==127 && $0.shade==1})
+    }
+    print("PASS: open sea without opaque silhouettes, three mountain layers, no near-black voyage fills")
+    var rockIDs=Set<UInt64>()
+    for i in 0..<1000 {
+        let t=Double(i)*4+125, a=spaceRocks(time:t,aspect:aspect,seed:world.seed), b=spaceRocks(time:t+0.05,aspect:aspect,seed:world.seed)
+        precondition(a.count<40)
+        for rock in a {
+            rockIDs.insert(rock.salt)
+            if let next=b.first(where:{$0.salt==rock.salt}) {
+                let expected=rock.kind==0 ? 0.001:0.002
+                precondition(abs((rock.x-next.x)-expected)<1e-8 && next.y==rock.y)
+            }
+        }
+    }
+    precondition(rockIDs.count>100)
+    var active=0, idle=0
+    for i in 0..<12000 {
+        let t=Double(i)*0.1, a=shootingStars(time:t,aspect:aspect,seed:world.seed)
+        if let meteor=a.first {
+            active+=1; precondition(meteor.fade>=0 && meteor.fade<=1 && meteor.length>0 && meteor.dy>0)
+            let b=shootingStars(time:t+0.01,aspect:aspect,seed:world.seed)
+            if let next=b.first { precondition(abs(next.x-meteor.x-meteor.dx*0.01)<1e-8 && abs(next.y-meteor.y-meteor.dy*0.01)<1e-8) }
+        } else { idle+=1 }
+    }
+    precondition(active>100 && idle>100)
+    print("PASS: \(rockIDs.count) unique asteroids, two parallax speeds; \(active) meteor-active and \(idle) idle samples")
+    let hole = world.cosmicFrame(scene:.blackHole,cols:240,rows:84,time:125,weather:.clear)
+    let k=world.seed &+ 1937
+    let body=celestialBodies(scene:.blackHole,time:125,aspect:aspect,seed:k).first(where:{$0.id==0})!
+    precondition(body.radius>=0.30 && body.radius<=0.355)
+    var shadow=0, disk=0, occluded=0
+    for y in 0..<hole.rows { for x in 0..<hole.cols {
+        let dx=(Double(x)+0.5)/240*aspect-aspect/2-body.x, dy=(Double(y)+0.5)/84-body.y
+        let cell=hole.cells[y*hole.cols+x]
+        if hypot(dx,dy)<body.radius*0.65 && dy < -0.03 && cell==Cell(glyph:127,shade:1) { shadow+=1 }
+        if hypot(dx,dy)<body.radius && dy>0 && cell.shade>=4 { disk+=1 }
+        if hypot(dx,dy)<body.radius && dy>body.radius*0.55 && cell.shade>=4 { occluded+=1 }
+    } }
+    precondition(shadow>80 && disk>20 && occluded>8)
+    print("PASS: larger black-hole shadow, foreground disk, and mountain overlap")
+    for i in 0..<21 {
+        let t=Double(i)*ScenePlan.duration
+        let p=ScenePlan.at(t,mode:.auto,seed:world.seed)
+        let near=ScenePlan.at(t+176,mode:.auto,seed:world.seed)
+        let next=ScenePlan.at(t+180,mode:.auto,seed:world.seed)
+        precondition(p.blend==0 && near.blend>0 && near.blend<1 && near.from==p.from && near.to==next.from && p.from != next.from)
+        for z in [0.0,0.25,0.5,0.75,1.0] {
+            let plan=ScenePlan(from:p.from,to:next.from,blend:z)
+            let f=world.sceneFrame(cols:240,rows:84,time:t,weather:.clear,eventMode:.none,plan:plan)
+            precondition(f.cells.count==20160 && f.cells.allSatisfy {$0.shade<=9 && $0.glyph>=32 && $0.glyph<=127})
+            precondition(plan.darkness>=0 && plan.darkness<=1)
+            count+=f.cells.count; frames+=1
+        }
+    }
+    for tour in 0..<3 {
+        let set=Set((0..<7).map {ScenePlan.at(Double(tour*7+$0)*180,mode:.auto,seed:world.seed).from.rawValue})
+        precondition(set.count==7)
+    }
+    for mode in SceneMode.allCases where mode != .auto { precondition(ScenePlan.at(1e8,mode:mode,seed:world.seed).from==mode.scene) }
+    print("PASS: seeded tours, scene locks, 105 transition samples; \(frames) total scene frames, \(count) cells in \(String(format:"%.2f",Date().timeIntervalSince(start)))s")
+}
