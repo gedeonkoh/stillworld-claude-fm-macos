@@ -10,7 +10,7 @@ Requires macOS and Apple's Command Line Tools. No administrator access, Python, 
 
 1. Download the repository using **Code → Download ZIP** on GitHub and extract it.
 2. Open Terminal. If you do not already have the Apple Command Line Tools, run `xcode-select --install` and finish the installer.
-3. Type `bash ` (including the space), drag `install.command` from the extracted folder into Terminal, and press Return.
+3. Type `bash ` (including the space), drag `install.command` from the extracted folder into Terminal, and press Return. MacOS might ask for an adminstrator password.
 
 Alternatively, from the extracted repository folder:
 
