@@ -1,0 +1,15 @@
+.DS_Store
+.build/
+build/
+*.app/
+*.zip
+*.log
+*.plist
+.env
+.env.*
+*.pem
+*.p12
+*.key
+*.mobileprovision
+*.xcuserstate
+xcuserdata/

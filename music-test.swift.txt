@@ -1,0 +1,48 @@
+import Foundation
+func decode(_ raw:String) throws -> PlayingItem? { try JSONDecoder().decode(PlaybackResponse.self,from:Data(raw.utf8)).playing }
+let fixture = #"{"is_playing":true,"item":{"name":"Somewhere, beyond the hills","artists":[{"name":"A"},{"name":"B"}],"external_urls":{"spotify":"https://open.spotify.com/track/example"}}}"#
+let song = try decode(fixture)!
+precondition(song.title == "Somewhere, beyond the hills" && song.artist == "A, B" && song.url != nil)
+let paused = try decode(fixture.replacingOccurrences(of:"true",with:"false")); precondition(paused == nil)
+let empty = try decode(#"{"is_playing":true,"item":null}"#); precondition(empty == nil)
+let episode = try decode(#"{"is_playing":true,"item":{"name":"Episode 1","show":{"name":"Example podcast"}}}"#); precondition(episode?.artist == "Example podcast")
+let unicode = try decode(#"{"is_playing":true,"item":{"name":"風 — café 🌿","artists":[{"name":"音楽"}]}}"#); precondition(unicode?.title == "風 — café 🌿")
+var overlay=MusicOverlay(); overlay.update(song)
+precondition(overlay.amount==0 && overlay.track==song)
+for _ in 0..<60 { overlay.tick(1.0/60) }; precondition(overlay.amount==1 && overlay.opacity==1 && abs(overlay.scale-1)<1e-10)
+overlay.update(song); precondition(overlay.age>0)
+overlay.update(episode); precondition(overlay.age==0 && overlay.track==episode)
+overlay.update(nil); overlay.tick(0.02); precondition(overlay.amount>0 && overlay.track==episode)
+for _ in 0..<60 { overlay.tick(1.0/60) }; precondition(overlay.amount==0 && overlay.track==nil)
+for i in 0..<10000 { overlay.update(i%7==0 ? nil:song); overlay.tick(Double(i%25)/100); precondition((0...1).contains(overlay.opacity) && overlay.scale.isFinite) }
+precondition(callbackCode("/callback?state=abc&code=foo%2Bbar",expectedState:"abc")=="foo+bar")
+precondition(callbackCode("/callback?state=bad&code=x",expectedState:"abc")==nil)
+precondition(callbackCode("/callback?state=abc&code=x&state=abc",expectedState:"abc")==nil)
+precondition(callbackCode("/other?state=abc&code=x",expectedState:"abc")==nil)
+precondition(callbackCode("/callback?state=abc&error=access_denied",expectedState:"abc")==nil)
+precondition(String(data:formEncode(["a":"a+b &é"]),encoding:.utf8)=="a=a%2Bb%20%26%C3%A9")
+print("PASS: track, artist, paused, null item, episode, Unicode metadata; OAuth callback state, duplicate/malformed callback rejection and percent encoding; pop-in, pop-out, track changes, 10,000 animation transitions.")
+
+precondition(PlayingItem(title:"Time",artist:"Hans Zimmer",url:nil).displayText == "Time — Hans Zimmer")
+precondition(PlayingItem(title:"Time",artist:"",url:nil).displayText == "Time")
+precondition(PlayingItem(title:"a\nb",artist:"c\nd",url:nil).displayText == "a b — c d")
+precondition(musicScrollOffset(full:90,available:100,age:100)==0)
+precondition(musicScrollOffset(full:148,available:100,age:0)==0)
+precondition(musicScrollOffset(full:148,available:100,age:3)==24)
+precondition(musicScrollOffset(full:148,available:100,age:5)==48)
+precondition(musicScrollOffset(full:148,available:100,age:7)==24)
+for i in 0..<10000 { let v=musicScrollOffset(full:200,available:120,age:Double(i)/60); precondition((0...80).contains(v)) }
+print("PASS: single-line metadata and bounded scrolling, including 10,000 scroll samples.")
+
+precondition(MusicBackdrop.saved(0) == .floating && MusicBackdrop.saved(1) == .graphite)
+precondition(MusicBackdrop.saved(-1) == .floating && MusicBackdrop.saved(99) == .floating)
+precondition(MusicBackdrop.allCases.count == 2)
+for i in 0...1000 {
+    let v = Double(i)/1000
+    let a = MusicBackdrop.floating.dimLayerAlpha(visibility:v)
+    let total = 1-pow(1-a,Double(MusicBackdrop.floating.dimLayers))
+    precondition((0...1).contains(a) && abs(total-0.86*v)<1e-10)
+}
+precondition(MusicBackdrop.floating.dimLayerAlpha(visibility:-1)==0)
+precondition(MusicBackdrop.floating.dimLayerAlpha(visibility:2)==MusicBackdrop.floating.dimLayerAlpha(visibility:1))
+print("PASS: two saved backdrop modes, default fallback, 1,001 fade samples and center dimming math.")

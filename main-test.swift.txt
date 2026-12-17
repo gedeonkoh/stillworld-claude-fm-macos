@@ -1,0 +1,58 @@
+import Foundation
+let world = World(seed: 88492)
+let args = CommandLine.arguments
+if args.count > 1 && args[1] == "preview" {
+    let modes: [(Weather,EventMode)] = [(.clear,.none),(.monsoon,.none),(.mist,.none),(.clear,.volcano),(.monsoon,.tornado)]
+    for (i,mode) in modes.enumerated() {
+        let frame = world.frame(cols:240,rows:84,time:125,weather:mode.0,mode:mode.1)
+        try JSONEncoder().encode(frame).write(to:URL(fileURLWithPath:args[2]+"/frame-\(i).json"))
+    }
+} else {
+    precondition(WeatherLocation(latitude: .nan, longitude: 0) == nil)
+    precondition(WeatherLocation(latitude: 91, longitude: 0) == nil)
+    precondition(WeatherLocation(latitude: 0, longitude: 181) == nil)
+    let loc = WeatherLocation(latitude: 12.345, longitude: -45.678)!
+    precondition(loc.latitude == 12.3 && loc.longitude == -45.7)
+    let query = URLComponents(url: loc.endpoint!, resolvingAgainstBaseURL: false)!.queryItems!
+    precondition(query.first(where: {$0.name == "latitude"})?.value == "12.3")
+    precondition(query.first(where: {$0.name == "timezone"})?.value == "auto")
+    precondition(!query.contains(where: {$0.name == "apikey"}))
+    let decodedLocation = try JSONDecoder().decode(WeatherLocation.self,from:JSONEncoder().encode(loc))
+    precondition(decodedLocation == loc)
+    print("PASS: optional weather location validation, rounding, endpoint and persistence.")
+    let fixture = #"{"current":{"cloud_cover":85,"precipitation":2.5,"wind_speed_10m":27,"relative_humidity_2m":94,"weather_code":95,"is_day":0,"wind_direction_10m":220}}"#
+    let w = try JSONDecoder().decode(Forecast.self,from:Data(fixture.utf8)).weather
+    precondition(w.storm && w.wet && !w.day && w.cloud == 0.85 && w.wind == 27)
+    let a = world.frame(cols:240,rows:84,time:50,weather:.clear), b = world.frame(cols:240,rows:84,time:50,weather:.clear)
+    precondition(a.cells == b.cells && a.cells.count == 240*84)
+    let later = world.frame(cols:240,rows:84,time:1e9,weather:.clear)
+    precondition(later.cells != a.cells)
+    let modes: [EventMode] = [.auto,.none,.volcano,.tornado]
+    let climates: [Weather] = [.clear,.monsoon,.mist,Weather()]
+    let start = Date()
+    var count = 0
+    for n in 0..<720 {
+        let t = n < 360 ? Double(n)/12 : Double(n)*21981.21
+        let f = world.frame(cols:240,rows:84,time:t,weather:climates[n%4],mode:modes[(n/4)%4])
+        precondition(f.cells.count == 20160 && f.offset >= 0 && f.offset < 1)
+        precondition(f.cells.allSatisfy { $0.glyph >= 32 && $0.glyph <= 127 && $0.shade <= 9 })
+        if modes[(n/4)%4] == .volcano { precondition(f.event == "volcano") }
+        if modes[(n/4)%4] == .tornado { precondition(f.event == "tornado") }
+        count += f.cells.count
+    }
+    let elapsed = Date().timeIntervalSince(start)
+    // Regression: cloud and rain generation must reach the actual top grid row.
+    var topClear = 0, topWet = 0, topRain = 0, topBand = 0
+    for n in 0..<120 {
+        let t = Double(n)*17.3
+        let clear = world.frame(cols:240,rows:84,time:t,weather:.clear,mode:.none)
+        let wet = world.frame(cols:240,rows:84,time:t,weather:.monsoon,mode:.none)
+        topClear += clear.cells.prefix(240).filter { $0.glyph != 32 }.count
+        topWet += wet.cells.prefix(240).filter { $0.glyph != 32 }.count
+        topRain += wet.cells.prefix(240).filter { $0.glyph == 47 && $0.shade == 6 }.count
+        topBand += clear.cells.prefix(240*10).filter { $0.glyph != 32 }.count
+    }
+    precondition(topClear > 0 && topWet > 0 && topRain > 0 && topBand > 0)
+    print("PASS: top-row cloud/sky glyphs clear=\(topClear), monsoon=\(topWet), monsoon rain-like glyphs=\(topRain); clear top 10 rows=\(topBand) across 120 sampled times per weather mode.")
+    print("PASS: weather decoding, deterministic terrain, long-distance variation, 720 frames / \(count) cells, all event modes and glyph bounds. \(String(format:"%.2f",elapsed))s total, \(String(format:"%.2f",elapsed*1000/720))ms/frame (world generation only).")
+}
